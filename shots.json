@@ -1,0 +1,18 @@
+[
+  {
+    "name": "1-cover.jpg",
+    "query": "?shot=cover&seed=20261224"
+  },
+  {
+    "name": "2-map.jpg",
+    "query": "?shot=map&seed=20261224"
+  },
+  {
+    "name": "3-village.jpg",
+    "query": "?shot=village&seed=20261224"
+  },
+  {
+    "name": "4-beacon.jpg",
+    "query": "?shot=beacon&seed=20261224"
+  }
+]
