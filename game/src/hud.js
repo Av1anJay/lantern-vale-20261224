@@ -41,7 +41,62 @@ function button(ctx, S, x, y, w, h, label, action, opts = {}) {
   return hover;
 }
 
+/** Letterboxed story cards over the opening camera sweep. */
+export function drawIntro(ctx, S) {
+  const u = S.intro.t / S.intro.dur;
+  const bar = 64 * Math.min(1, S.intro.t * 2, (1 - u) * 6 + 0.001);
+  ctx.fillStyle = 'rgba(8,12,20,0.88)';
+  ctx.fillRect(0, 0, VIEW_W, bar);
+  ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
+  const lines = [
+    'A hundred years ago, the five beacons of Lantern Vale went dark.',
+    'Tonight the festival waits — and the vale is yours to wander.',
+    'Relight the beacons, in any order. Begin in the village square.',
+  ];
+  const idx = Math.min(2, Math.floor(u * 3));
+  const local = u * 3 - idx;
+  const alpha = Math.min(1, local * 5, (1 - local) * 5);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, alpha);
+  text(ctx, lines[idx], VIEW_W / 2, VIEW_H - bar / 2 - 4,
+    `italic 600 21px ${FONT_TITLE}`, PALETTE.cream, 'center');
+  ctx.restore();
+  text(ctx, 'WASD / click to take control', VIEW_W - 18, bar / 2,
+    `13px ${FONT_UI}`, 'rgba(255,246,227,0.6)', 'right');
+}
+
+/** Golden arrow pinned to the screen edge when the objective is off-screen. */
+function drawObjectiveEdgeArrow(ctx, S) {
+  const obj = S.objective;
+  if (!obj || S.panel !== 'none') return;
+  const zoom = S.cam.zoom;
+  const sx = (obj.x - S.cam.x) * zoom + VIEW_W / 2;
+  const sy = (obj.y - S.cam.y) * zoom + VIEW_H / 2;
+  const margin = 54;
+  if (sx > margin && sx < VIEW_W - margin && sy > margin && sy < VIEW_H - margin) return;
+  const cx = VIEW_W / 2, cy = VIEW_H / 2;
+  const ang = Math.atan2(sy - cy, sx - cx);
+  const ex = clamp(sx, margin, VIEW_W - margin);
+  const ey = clamp(sy, margin + 40, VIEW_H - margin);
+  const pulse = 1 + Math.sin(S.t * 4) * 0.12;
+  ctx.save();
+  ctx.translate(ex, ey);
+  ctx.rotate(ang);
+  ctx.scale(pulse, pulse);
+  ctx.fillStyle = 'rgba(24,32,44,0.72)';
+  ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = PALETTE.gold; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = PALETTE.gold;
+  ctx.beginPath();
+  ctx.moveTo(12, 0); ctx.lineTo(-7, -8); ctx.lineTo(-2, 0); ctx.lineTo(-7, 8);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  const metres = Math.round(dist(S.player.x, S.player.y, obj.x, obj.y) / 10);
+  text(ctx, `${metres} m`, ex, ey + 32, `700 13px ${FONT_UI}`, PALETTE.gold, 'center');
+}
+
 export function drawHud(ctx, S) {
+  drawObjectiveEdgeArrow(ctx, S);
   drawQuestTracker(ctx, S);
   drawMinimap(ctx, S);
   drawVitals(ctx, S);

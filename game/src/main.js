@@ -15,7 +15,7 @@ import { createQuests, mainObjective, sideObjective, findRoute, SHOP_ITEMS } fro
 import { ValeAudio } from './audio.js';
 import { createInput } from './input.js';
 import { drawScene, daylightAt } from './render.js';
-import { drawHud, drawPanel, drawTitle } from './hud.js';
+import { drawHud, drawPanel, drawTitle, drawIntro } from './hud.js';
 import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -69,6 +69,7 @@ function freshState(terrain) {
     clickRegions: [], mouse: input.mouse,
     hasSave: !!readSave(), audioMuted: false,
     playSeconds: 0, celebration: 0, victoryStats: null, victoryShown: false,
+    intro: null, beaconFx: [],
     saveTimer: 0, discoverTimer: 0, titleAngle: 0,
   };
 }
@@ -124,6 +125,9 @@ function startPlay(fresh) {
     S.time = 9.2;
     S.player.x = VILLAGE.x + 30; S.player.y = VILLAGE.y + 96;
     S.discovered = ['village'];
+    // Opening sweep: village rooftops, the sleeping Hearth beacon, then you.
+    // Any movement key or click hands control straight back.
+    S.intro = { t: 0, dur: 7.5 };
     toast('Elder Maren is waiting by the fountain — press E to talk.');
   } else if (!loadGame()) {
     startPlay(true);
@@ -226,6 +230,8 @@ function lightBeacon(beacon) {
     { color: ['#ffd98a', '#ff9a3c', '#fff3cf'], speed: 190, lift: 150, life: 1.5, size: 4 });
   S.particles.burst(beacon.x, beacon.y - 60, 30,
     { color: '#ffe9a8', speed: 90, lift: 200, life: 1.8, size: 3 });
+  // A pillar of light and three firework rings answer the new flame.
+  S.beaconFx.push({ x: beacon.x, y: beacon.y, t: 0, rings: 0 });
   const lit = S.quests.main.lit.length;
   banner(beacon.name + ' Lit', lit === 5 ? 'The fifth flame — the vale glows again!'
     : `${lit} of 5 beacons burning`);
@@ -646,6 +652,39 @@ function update(dt) {
   }
   updateRoute(dt);
   updateCamera(dt);
+  if (S.intro) {
+    S.intro.t += dt;
+    const u = clamp(S.intro.t / S.intro.dur, 0, 1);
+    const ease = u * u * (3 - 2 * u);
+    // Keyframed sweep: square -> Hearth Hill beacon -> the traveller.
+    const hearth = BEACONS[0];
+    const stops = [
+      { x: VILLAGE.x, y: VILLAGE.y - 120, zoom: 0.6 },
+      { x: hearth.x, y: hearth.y - 60, zoom: 0.72 },
+      { x: S.player.x, y: S.player.y, zoom: 1 },
+    ];
+    const seg = Math.min(1, Math.floor(ease * 2));
+    const local = ease * 2 - seg;
+    const a = stops[seg], b = stops[seg + 1];
+    S.cam.x = lerp(a.x, b.x, local);
+    S.cam.y = lerp(a.y, b.y, local);
+    S.cam.zoom = lerp(a.zoom, b.zoom, local);
+    S.cam.targetZoom = S.cam.zoom;
+    if (u >= 1) S.intro = null;
+  }
+  for (const fx of S.beaconFx) {
+    fx.t += dt;
+    const due = Math.floor(fx.t / 0.55);
+    while (fx.rings < due && fx.rings < 3) {
+      fx.rings++;
+      S.particles.burst(fx.x, fx.y - 190 - fx.rings * 46, 46, {
+        color: ['#ffd98a', '#e87a9a', '#7ec8e3', '#fff3cf'],
+        speed: 230, lift: 0, life: 1.4, size: 4, g: 80,
+      });
+      audio.noise(0.45, 0.07, 1500);
+    }
+  }
+  S.beaconFx = S.beaconFx.filter((fx) => fx.t < 2.6);
   if (S.celebration > 0) {
     S.celebration -= dt;
     if (Math.random() < dt * 7) {
@@ -665,6 +704,8 @@ function update(dt) {
 
 // ---- Input dispatch -------------------------------------------------------------
 function handleKeys() {
+  if (S.intro && (input.wasPressed('w', 'a', 's', 'd', 'arrowup', 'arrowdown',
+    'arrowleft', 'arrowright', 'e', ' ', 'enter', 'escape'))) S.intro = null;
   if (input.wasPressed('m') && S.screen === 'play') {
     S.panel = S.panel === 'map' ? 'none' : 'map';
     if (S.panel === 'map') S.routeDirty = true;
@@ -735,6 +776,7 @@ function render() {
     if (S.panel === 'help') drawPanel(ctx, S);
   } else {
     drawHud(ctx, S);
+    if (S.intro) drawIntro(ctx, S);
     if (S.panel !== 'none') drawPanel(ctx, S);
   }
 }

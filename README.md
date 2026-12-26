@@ -9,6 +9,10 @@ hand-placed valley — village, windmill, farms, forest, a winding river with tw
 bridges, Mirror Lake with its lighthouse, a castle, snowpeak and a desert ruin —
 much larger than the screen, crossed on foot, by pony cart, or by sail boat.
 Relight the five sleeping beacons in any order you choose; the route is yours.
+A letterboxed opening sweep glides from the festival square to the first
+sleeping beacon before handing you control (any key skips it), lit beacons
+throw pillars of light across the vale with firework rings when they catch,
+and a golden edge arrow always points toward your objective.
 
 Pure static HTML/canvas: no libraries, no image or audio files, nothing fetched.
 Every tree, house, character, cart, boat and sound is generated in code
@@ -26,9 +30,11 @@ browser at 1280×720, CSS-scaled to fit the window. `?seed=N` reproduces a vale.
   (roads make it fly) or Fisher Wren's sail boat. Lit beacons are fast-travel
   points from the full map. Click anywhere to set a waypoint.
 - **The living vale:** a day–night cycle with lanterns, windows and beacon light
-  columns after dark; weather rolls through (sun, cloud, rain, fog); ten named
-  villagers wander, chat and hand out errands; sheep, chickens, ducks, deer and
-  one lost ginger cat roam; birds, butterflies and fireflies fill the air.
+  columns after dark; festival bunting and paper lanterns dress the village
+  square; blossom petals drift by day; weather rolls through (sun, cloud, rain,
+  fog); ten named villagers wander, chat and hand out errands; sheep, chickens,
+  ducks, deer and one lost ginger cat roam; birds, butterflies and fireflies
+  fill the air.
 - **Side errands:** deliver Postmaster Pip's parcel, find Miso the cat in the
   Whisperwood, gather moonherbs for Herbalist Sella.
 - **Systems:** coins along the roads, a market shop (trail boots, star compass,

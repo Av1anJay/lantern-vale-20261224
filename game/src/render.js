@@ -1,7 +1,7 @@
 // The scene renderer: terrain, route line, y-sorted world objects and people,
 // weather, the day-night tint and lantern light. HUD lives in hud.js.
 import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, clamp, lerp, smoothstep } from './config.js';
-import { BRIDGES, isWater, desertMask, roundRect } from './worldgen.js';
+import { BRIDGES, BEACONS, VILLAGE, isWater, desertMask, roundRect } from './worldgen.js';
 import { hash2 } from './random.js';
 import * as art from './art.js';
 
@@ -90,6 +90,9 @@ export function drawScene(ctx, S) {
   }
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.fn();
+  drawFestivalStrings(ctx, S, night, left, top, right, bottom);
+  drawBeaconPillars(ctx, S, night);
+  drawPetals(ctx, S, night, left, top, right, bottom);
 
   if (S.interactTarget) drawInteractMarker(ctx, S.interactTarget, t);
   S.particles.draw(ctx);
@@ -116,6 +119,114 @@ export function drawScene(ctx, S) {
   vig.addColorStop(1, 'rgba(10,16,28,0.28)');
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+/** Festival bunting and paper lanterns strung around the village square. */
+function drawFestivalStrings(ctx, S, night, left, top, right, bottom) {
+  const cx = VILLAGE.x, cy = VILLAGE.y;
+  if (cx < left - 420 || cx > right + 420 || cy < top - 420 || cy > bottom + 420) return;
+  const t = S.t;
+  const poles = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.39;
+    poles.push([cx + Math.cos(a) * 238, cy + Math.sin(a) * 196]);
+  }
+  const flagColors = ['#e87a9a', '#f2a03c', '#7ec8e3', '#7ecb6f', '#b48ce0', '#ffd98a'];
+  for (let i = 0; i < poles.length; i++) {
+    const [x1, y1] = poles[i];
+    const [x2, y2] = poles[(i + 1) % poles.length];
+    const sag = 34 + Math.sin(t * 1.3 + i * 1.7) * 3;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + sag;
+    ctx.strokeStyle = 'rgba(70,52,36,0.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 - 92);
+    ctx.quadraticCurveTo(mx, my - 92 + sag, x2, y2 - 92);
+    ctx.stroke();
+    for (let j = 1; j < 9; j++) {
+      const u = j / 9;
+      const px = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * mx + u * u * x2;
+      const py = (1 - u) * (1 - u) * (y1 - 92) + 2 * (1 - u) * u * (my - 92 + sag) + u * u * (y2 - 92);
+      const sway = Math.sin(t * 2.1 + i * 3 + j) * 2.5;
+      if (j % 3 === 0) {
+        // Paper lantern, glowing as dusk falls.
+        const glowA = 0.25 + night * 0.75;
+        art.glow(ctx, px, py + 13, 30, '255,190,100', 0.4 * glowA);
+        ctx.fillStyle = j % 6 === 0 ? '#f2a03c' : '#e87a9a';
+        ctx.beginPath();
+        ctx.ellipse(px + sway * 0.4, py + 13, 8, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,240,200,0.85)';
+        ctx.beginPath();
+        ctx.ellipse(px + sway * 0.4, py + 13, 3.6, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = flagColors[(i * 3 + j) % flagColors.length];
+        ctx.beginPath();
+        ctx.moveTo(px - 7, py);
+        ctx.lineTo(px + 7, py);
+        ctx.lineTo(px + sway, py + 15);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    // Pole.
+    ctx.strokeStyle = '#6b4a2e'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1, y1 - 94); ctx.stroke();
+    ctx.fillStyle = '#ffd98a';
+    ctx.beginPath(); ctx.arc(x1, y1 - 97, 4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+/** Light pillars over lit beacons, visible across the vale; rings on lighting. */
+function drawBeaconPillars(ctx, S, night) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of BEACONS) {
+    if (!S.quests.main.lit.includes(b.id)) continue;
+    const flicker = 0.85 + Math.sin(S.t * 2.6 + b.x) * 0.15;
+    const h = 620, w = 34;
+    const grad = ctx.createLinearGradient(b.x, b.y - 122, b.x, b.y - 122 - h);
+    grad.addColorStop(0, `rgba(255,205,110,${(0.3 + night * 0.4) * flicker})`);
+    grad.addColorStop(1, 'rgba(255,205,110,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(b.x - w, b.y - 122);
+    ctx.lineTo(b.x + w, b.y - 122);
+    ctx.lineTo(b.x + w * 0.35, b.y - 122 - h);
+    ctx.lineTo(b.x - w * 0.35, b.y - 122 - h);
+    ctx.closePath(); ctx.fill();
+  }
+  for (const fx of S.beaconFx || []) {
+    const u = fx.t / 2.6;
+    ctx.strokeStyle = `rgba(255,217,138,${0.55 * (1 - u)})`;
+    ctx.lineWidth = 5 * (1 - u) + 1;
+    ctx.beginPath();
+    ctx.ellipse(fx.x, fx.y - 40, 60 + u * 420, (60 + u * 420) * 0.36, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Drifting blossom petals by day, embers of pollen in golden light. */
+function drawPetals(ctx, S, night, left, top, right, bottom) {
+  if (night > 0.55 || S.weather === 'rain') return;
+  const t = S.t;
+  for (let i = 0; i < 70; i++) {
+    const spanX = 1500, spanY = 1050;
+    const x = left + ((hash2(i, 21, 5) * spanX + t * (16 + (i % 5) * 4)) % spanX);
+    const y = top + ((hash2(i, 33, 5) * spanY + t * (11 + (i % 4) * 3)) % spanY);
+    const sway = Math.sin(t * 1.8 + i * 2.4) * 9;
+    ctx.save();
+    ctx.translate(x + sway, y);
+    ctx.rotate(t * (0.7 + (i % 3) * 0.3) + i);
+    ctx.fillStyle = i % 3 === 0
+      ? `rgba(255,217,138,${0.5 * (1 - night)})`
+      : `rgba(248,196,216,${0.62 * (1 - night)})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 5.5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function inView(o, left, top, right, bottom, pad) {
